@@ -1,27 +1,32 @@
 # Meowdy Place
 
-A location-based ephemeral civic grid chat application. Users post short-lived messages (15-minute expiration) scoped to 300m × 300m geographic grid cells and local channels, with Plus Code tagging and OpenStreetMap Nominatim reverse geocoding.
+A location-based ephemeral civic grid chat PWA. Users post short-lived messages (15-minute expiration) scoped to 300m × 300m geographic grid cells and local channels, with a live Google Maps view, nearby Points of Interest (POIs), Plus Code tagging, and on-demand refresh controls.
 
 ## Setup
 
-1. **Database (PostgreSQL):**
+1. **Install frontend Maps loader dependency:**
+   ```bash
+   npm install
+   ```
+
+2. **Database (PostgreSQL):**
    ```bash
    psql -U postgres -f api/setup.sql
    ```
 
-2. **Environment configuration:**
-   Copy `.env.example` to `.env` and fill in your PostgreSQL credentials:
+3. **Environment configuration:**
+   Copy `.env.example` to `.env` and fill in your PostgreSQL and Google Maps Platform credentials (`GOOGLE_MAPS_CLIENT_KEY` for browser rendering and `GOOGLE_MAPS_API_KEY` for the server-side Places API proxy):
    ```bash
    cp .env.example .env
    ```
 
-3. **Run locally (PHP built-in server or Apache/Nginx):**
+4. **Run locally (PHP built-in server or Apache/Nginx):**
    ```bash
    php -S localhost:8080
    ```
-   *(Note: Browser geolocation requires `localhost` or HTTPS.)*
+   *(Note: Browser geolocation and PWA Service Workers require `localhost` or HTTPS.)*
 
-4. **Optional cron job for expired message cleanup:**
+5. **Optional cron job for expired message cleanup:**
    ```cron
    */5 * * * * /usr/bin/php /path/to/meowdy_place/cleanup_expired.php
    ```

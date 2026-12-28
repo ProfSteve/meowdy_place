@@ -18,7 +18,7 @@ if (!is_numeric($lat) || !is_numeric($lon)) {
 
 if ($channel_id !== null) {
     $query = '
-        SELECT m.id, m.content, m.expires_at, COALESCE(u.display_name_public, u.username, \'anon\') AS username
+        SELECT m.id, m.content, m.latitude, m.longitude, m.expires_at, COALESCE(u.display_name_public, u.username, \'anon\') AS username
         FROM geonotes.messages m
         LEFT JOIN geonotes.users u ON m.user_id = u.id
         WHERE m.channel_id = $1 AND m.expires_at > NOW()
@@ -28,7 +28,7 @@ if ($channel_id !== null) {
     $res = pg_query_params($db_connection, $query, [$channel_id]);
 } else {
     $query = '
-        SELECT m.id, m.content, m.expires_at, COALESCE(u.display_name_public, u.username, \'anon\') AS username
+        SELECT m.id, m.content, m.latitude, m.longitude, m.expires_at, COALESCE(u.display_name_public, u.username, \'anon\') AS username
         FROM geonotes.messages m
         LEFT JOIN geonotes.users u ON m.user_id = u.id
         WHERE m.grid_x = $1 AND m.grid_y = $2 AND m.expires_at > NOW()

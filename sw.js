@@ -1,6 +1,7 @@
-const CACHE_NAME = 'meowdy-place-v1';
+const CACHE_NAME = 'meowdy-place-v2';
 const APP_SHELL = [
   './styles.css',
+  './js/map.js',
   './offline.html',
   './manifest.webmanifest',
   './icons/icon-192.png',

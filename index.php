@@ -18,9 +18,12 @@ $username    = $_SESSION['username'] ?? 'anon';
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="styles.css" />
-  <script>
-    if (!navigator.geolocation) {
-      alert("🛑 Geolocation is not supported by your browser.");
+  <script>window.process = { env: { NODE_ENV: 'production' } };</script>
+  <script type="importmap">
+    {
+      "imports": {
+        "@googlemaps/js-api-loader": "./node_modules/@googlemaps/js-api-loader/dist/index.js"
+      }
     }
   </script>
 </head>
@@ -49,10 +52,38 @@ $username    = $_SESSION['username'] ?? 'anon';
   <!-- geoStamp: lat/lon + Plus Code -->
   <div id="geoStamp"
        style="position: fixed; bottom: 0.5rem; right: 0.5rem;
-              font-size: 0.75rem; color: #888;">
+              font-size: 0.75rem; color: #888; background: rgba(17,17,17,0.85);
+              padding: 0.2rem 0.45rem; border-radius: 4px; z-index: 10;">
   </div>
 
   <h2 id="zone-banner">🔄 Locating your civic grid...</h2>
+
+  <!-- On-Demand Real-Time Controls -->
+  <section class="controls-bar" aria-label="Live update controls">
+    <button type="button" id="refreshNowBtn">🔄 Refresh Now</button>
+    <button type="button" id="refreshPoisBtn">📍 Refresh POIs</button>
+    <label class="live-toggle">
+      <input type="checkbox" id="liveAutoToggle">
+      ⚡ Live Auto-Refresh (15s)
+    </label>
+    <div id="lastUpdated" class="last-updated">Not yet updated</div>
+  </section>
+
+  <!-- Live Map & Nearby POIs -->
+  <section class="map-card" aria-label="Live Grid Map">
+    <div class="map-header">
+      <h3>🗺️ Live Grid Map &amp; POIs</h3>
+      <div class="poi-filters" role="group" aria-label="POI category filters">
+        <button type="button" class="poi-filter-btn active" data-category="all">All</button>
+        <button type="button" class="poi-filter-btn" data-category="food">Cafes &amp; Food</button>
+        <button type="button" class="poi-filter-btn" data-category="parks">Parks</button>
+        <button type="button" class="poi-filter-btn" data-category="transit">Transit</button>
+      </div>
+    </div>
+    <div id="mapsError" class="alert-banner" role="alert" hidden></div>
+    <div id="map" aria-label="Interactive neighborhood map"></div>
+    <div id="poiList" class="poi-list">Tap "Refresh POIs" to discover nearby places.</div>
+  </section>
 
   <form id="graffitiForm">
     <label for="content">Leave your mark:</label><br>
@@ -66,15 +97,15 @@ $username    = $_SESSION['username'] ?? 'anon';
     <?php if ($is_logged_in): ?>
       <label for="newChannel">Create a new channel:</label><br>
       <input type="text" id="newChannel" placeholder="e.g. SkateParkCrew"><br>
-      <button type="button" onclick="createChannel()">Create Channel</button>
+      <button type="button" id="createChannelBtn">Create Channel</button>
     <?php endif; ?>
 
     <button type="submit">Post</button>
 
     <div style="text-align:center; margin-top:1rem;">
       <label>Font size:</label>
-      <button type="button" onclick="setFontSize('small')">Small</button>
-      <button type="button" onclick="setFontSize('large')">Large</button>
+      <button type="button" id="fontSmallBtn">Small</button>
+      <button type="button" id="fontLargeBtn">Large</button>
     </div>
 
     <div id="locationStatus" style="margin-top:0.5rem; color:#aaa;"></div>
@@ -86,13 +117,33 @@ $username    = $_SESSION['username'] ?? 'anon';
   </div>
 </main>
 
-<script>
+<script type="module">
+  import {
+    initLiveMap,
+    updateUserPosition,
+    getMapCenter,
+    renderMessageMarkers,
+    refreshNearbyPois
+  } from './js/map.js';
+
+  const isLoggedIn = <?= $is_logged_in ? 'true' : 'false' ?>;
+  let currentLat = null;
+  let currentLon = null;
+  let activePoiCategory = 'all';
+  let liveIntervalId = null;
+
   function setFontSize(size) {
     document.documentElement.style.fontSize = size === 'small' ? '14px' : '18px';
   }
+  document.getElementById('fontSmallBtn').addEventListener('click', () => setFontSize('small'));
+  document.getElementById('fontLargeBtn').addEventListener('click', () => setFontSize('large'));
 
-  let currentLat = null, currentLon = null;
-  const isLoggedIn = <?= $is_logged_in ? 'true' : 'false' ?>;
+  function setLastUpdated(label = 'Updated') {
+    const el = document.getElementById('lastUpdated');
+    if (el) {
+      el.textContent = `${label}: ${new Date().toLocaleTimeString()}`;
+    }
+  }
 
   async function getLocation(forceRefresh = false) {
     if (!forceRefresh && currentLat !== null && currentLon !== null) {
@@ -100,6 +151,7 @@ $username    = $_SESSION['username'] ?? 'anon';
     }
 
     if (!navigator.geolocation) {
+      document.getElementById('zone-banner').textContent = '🛑 Geolocation is not supported by your browser.';
       return null;
     }
 
@@ -111,8 +163,7 @@ $username    = $_SESSION['username'] ?? 'anon';
           resolve({ lat: currentLat, lon: currentLon });
         },
         () => {
-          document.getElementById('zone-banner').textContent =
-            '🛑 Location access denied.';
+          document.getElementById('zone-banner').textContent = '🛑 Location access denied.';
           resolve(null);
         },
         { enableHighAccuracy: true, timeout: 10000 }
@@ -122,30 +173,28 @@ $username    = $_SESSION['username'] ?? 'anon';
 
   async function fetchPlusCode(lat, lon) {
     try {
-      const res  = await fetch(`api/pluscode.php?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`);
+      const res = await fetch(`api/pluscode.php?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`);
       const json = await res.json();
-      return (json.status === 'success' || json.status === 'cached')
-        ? json.plus_code
-        : null;
+      return (json.status === 'success' || json.status === 'cached') ? json.plus_code : null;
     } catch {
       return null;
     }
   }
 
-  async function updateGeoStamp() {
-    const coords = await getLocation();
+  async function updateGeoStamp(forceRefresh = false) {
+    const coords = await getLocation(forceRefresh);
     if (!coords) return;
     const code = await fetchPlusCode(coords.lat, coords.lon);
     document.getElementById('geoStamp').textContent =
       `📍 ${coords.lat.toFixed(5)}, ${coords.lon.toFixed(5)} | ➕ ${code || '…'}`;
   }
 
-  async function getZoneName() {
-    const coords = await getLocation();
+  async function getZoneName(forceRefresh = false) {
+    const coords = await getLocation(forceRefresh);
     if (!coords) return 'Unknown';
 
     try {
-      const res  = await fetch(`api/nominatim.php?lat=${encodeURIComponent(coords.lat)}&lon=${encodeURIComponent(coords.lon)}`);
+      const res = await fetch(`api/nominatim.php?lat=${encodeURIComponent(coords.lat)}&lon=${encodeURIComponent(coords.lon)}`);
       const data = await res.json();
       if (data.status === 'success') {
         const name = data.full || data.neighborhood || data.zip || 'Unknown';
@@ -161,6 +210,7 @@ $username    = $_SESSION['username'] ?? 'anon';
 
   async function loadChannels() {
     const select = document.getElementById('channelSelect');
+    const prevValue = select.value;
     select.innerHTML = '';
 
     const zoneName = await getZoneName();
@@ -168,7 +218,7 @@ $username    = $_SESSION['username'] ?? 'anon';
 
     if (isLoggedIn) {
       try {
-        const res  = await fetch('api/get_user_channels.php');
+        const res = await fetch('api/get_user_channels.php');
         const json = await res.json();
         if (json.status === 'success') {
           json.channels.forEach(ch => {
@@ -177,10 +227,14 @@ $username    = $_SESSION['username'] ?? 'anon';
         }
       } catch {}
     }
+
+    if (prevValue) {
+      select.value = prevValue;
+    }
   }
 
-  async function loadMessages() {
-    const coords = await getLocation();
+  async function loadMessages(forceLocation = false) {
+    const coords = await getLocation(forceLocation);
     const list = document.getElementById('messageList');
     if (!coords) {
       list.textContent = 'Enable location access to see nearby messages.';
@@ -197,11 +251,12 @@ $username    = $_SESSION['username'] ?? 'anon';
     }
 
     try {
-      const res  = await fetch(`api/get_messages.php?${params.toString()}`);
+      const res = await fetch(`api/get_messages.php?${params.toString()}`);
       const json = await res.json();
       list.textContent = '';
 
       if (json.status === 'success' && json.messages.length) {
+        renderMessageMarkers(json.messages);
         json.messages.forEach(msg => {
           const div = document.createElement('div');
           div.className = 'message';
@@ -219,23 +274,93 @@ $username    = $_SESSION['username'] ?? 'anon';
           list.appendChild(div);
         });
       } else {
+        renderMessageMarkers([]);
         const p = document.createElement('p');
         p.textContent = json.message || 'No messages yet.';
         list.appendChild(p);
       }
+      setLastUpdated('Messages updated');
     } catch {
       list.textContent = 'Error loading messages.';
     }
   }
 
-  document.getElementById('channelSelect').addEventListener('change', loadMessages);
+  // On-demand full refresh button (GPS + zone + Plus Code + messages + map position)
+  const refreshNowBtn = document.getElementById('refreshNowBtn');
+  refreshNowBtn.addEventListener('click', async () => {
+    refreshNowBtn.disabled = true;
+    refreshNowBtn.textContent = '⏳ Refreshing...';
+    try {
+      const coords = await getLocation(true);
+      if (coords) {
+        await initLiveMap({ lat: coords.lat, lng: coords.lon });
+        updateUserPosition({ lat: coords.lat, lng: coords.lon });
+        await Promise.all([
+          getZoneName(false),
+          updateGeoStamp(false),
+          loadMessages(false)
+        ]);
+        setLastUpdated('Refreshed');
+      }
+    } finally {
+      refreshNowBtn.disabled = false;
+      refreshNowBtn.textContent = '🔄 Refresh Now';
+    }
+  });
+
+  // On-demand POI refresh button (never polled on a timer)
+  const refreshPoisBtn = document.getElementById('refreshPoisBtn');
+  async function handleRefreshPois(force = true) {
+    const coords = await getLocation(false);
+    if (!coords) return;
+    refreshPoisBtn.disabled = true;
+    refreshPoisBtn.textContent = '⏳ Loading POIs...';
+    try {
+      const center = getMapCenter({ lat: coords.lat, lng: coords.lon });
+      await refreshNearbyPois(center, activePoiCategory, { force });
+      setLastUpdated('POIs updated');
+    } finally {
+      refreshPoisBtn.disabled = false;
+      refreshPoisBtn.textContent = '📍 Refresh POIs';
+    }
+  }
+  refreshPoisBtn.addEventListener('click', () => handleRefreshPois(true));
+
+  // POI category filter buttons (on-demand)
+  document.querySelectorAll('.poi-filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.poi-filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activePoiCategory = btn.dataset.category || 'all';
+      handleRefreshPois(true);
+    });
+  });
+
+  // Optional live auto-refresh toggle (messages only; off by default)
+  const liveAutoToggle = document.getElementById('liveAutoToggle');
+  liveAutoToggle.addEventListener('change', () => {
+    if (liveIntervalId) {
+      clearInterval(liveIntervalId);
+      liveIntervalId = null;
+    }
+    if (liveAutoToggle.checked) {
+      loadMessages(false);
+      liveIntervalId = setInterval(() => {
+        if (navigator.onLine) {
+          loadMessages(false);
+        }
+      }, 15_000);
+    }
+  });
+
+  document.getElementById('channelSelect').addEventListener('change', () => loadMessages(false));
 
   document.getElementById('graffitiForm').addEventListener('submit', async e => {
     e.preventDefault();
     const content = document.getElementById('content').value.trim();
     if (!content) return;
 
-    const coords = await getLocation();
+    const coords = await getLocation(false);
     if (!coords) {
       alert('Location is required to post.');
       return;
@@ -250,7 +375,7 @@ $username    = $_SESSION['username'] ?? 'anon';
     if (channel) payload.channel_id = parseInt(channel, 10);
 
     try {
-      const res  = await fetch('api/post_message.php', {
+      const res = await fetch('api/post_message.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -258,7 +383,7 @@ $username    = $_SESSION['username'] ?? 'anon';
       const json = await res.json();
       if (json.status === 'success') {
         document.getElementById('content').value = '';
-        loadMessages();
+        await loadMessages(false);
       } else {
         alert(json.message || 'Failed to post.');
       }
@@ -267,29 +392,32 @@ $username    = $_SESSION['username'] ?? 'anon';
     }
   });
 
-  async function createChannel() {
-    const name = document.getElementById('newChannel').value.trim();
-    if (!name) return alert('Enter a channel name.');
+  const createChannelBtn = document.getElementById('createChannelBtn');
+  if (createChannelBtn) {
+    createChannelBtn.addEventListener('click', async () => {
+      const name = document.getElementById('newChannel').value.trim();
+      if (!name) return alert('Enter a channel name.');
 
-    try {
-      const res = await fetch('api/create_channel.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, is_public: true, requires_auth: false })
-      });
+      try {
+        const res = await fetch('api/create_channel.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, is_public: true, requires_auth: false })
+        });
 
-      const json = await res.json();
-      if (json.status === 'success') {
-        alert('Channel created!');
-        document.getElementById('newChannel').value = '';
-        loadChannels();
-      } else {
-        alert(json.message || 'Failed to create channel.');
+        const json = await res.json();
+        if (json.status === 'success') {
+          alert('Channel created!');
+          document.getElementById('newChannel').value = '';
+          loadChannels();
+        } else {
+          alert(json.message || 'Failed to create channel.');
+        }
+      } catch (err) {
+        console.error('Create channel error:', err);
+        alert('Network error: ' + err.message);
       }
-    } catch (err) {
-      console.error('Create channel error:', err);
-      alert('Network error: ' + err.message);
-    }
+    });
   }
 
   // PWA: Service Worker registration
@@ -328,22 +456,24 @@ $username    = $_SESSION['username'] ?? 'anon';
   }
   window.addEventListener('online', () => {
     syncOnlineStatus();
-    loadMessages();
+    loadMessages(false);
   });
   window.addEventListener('offline', syncOnlineStatus);
   syncOnlineStatus();
 
+  // Initial load
   (async function init() {
+    const coords = await getLocation(true);
     await loadChannels();
-    await loadMessages();
-    await updateGeoStamp();
+    await loadMessages(false);
+    await updateGeoStamp(false);
 
-    setInterval(() => {
-      loadMessages();
-      updateGeoStamp();
-    }, 60_000);
-
-    setInterval(getZoneName, 300_000);
+    if (coords) {
+      const mapReady = await initLiveMap({ lat: coords.lat, lng: coords.lon });
+      if (mapReady) {
+        await handleRefreshPois(false);
+      }
+    }
   })();
 </script>
 </body>

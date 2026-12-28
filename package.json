@@ -1,0 +1,9 @@
+{
+  "name": "meowdy-place",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Location-based ephemeral civic grid chat PWA",
+  "dependencies": {
+    "@googlemaps/js-api-loader": "^2.0.0"
+  }
+}
