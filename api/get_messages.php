@@ -1,8 +1,11 @@
 <?php
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/grid.php';
+require_once __DIR__ . '/prune.php';
 
 header('Content-Type: application/json');
+
+prune_expired_messages($db_connection);
 
 $lat = $_GET['latitude'] ?? null;
 $lon = $_GET['longitude'] ?? null;

@@ -2,8 +2,11 @@
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/grid.php';
 require_once __DIR__ . '/reverse_geocode.php';
+require_once __DIR__ . '/prune.php';
 
 header('Content-Type: application/json');
+
+prune_expired_messages($db_connection);
 
 $data = json_decode(file_get_contents('php://input'), true);
 if (json_last_error() !== JSON_ERROR_NONE) {

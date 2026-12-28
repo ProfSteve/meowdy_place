@@ -26,10 +26,8 @@ A location-based ephemeral civic grid chat PWA. Users post short-lived messages 
    ```
    *(Note: Browser geolocation and PWA Service Workers require `localhost` or HTTPS.)*
 
-5. **Optional cron job for expired message cleanup:**
-   ```cron
-   */5 * * * * /usr/bin/php /path/to/meowdy_place/cleanup_expired.php
-   ```
+5. **Automatic message expiration:**
+   Expired messages (`expires_at <= NOW()`) are automatically pruned on message read/write requests via `api/prune.php` (no cron job required). `cleanup_expired.php` remains available for manual CLI cleanup if needed.
 
 ## PWA Support
 
