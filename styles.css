@@ -1,0 +1,102 @@
+/* Base Theme */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #111;
+  color: #eee;
+  margin: 0;
+  padding: 0;
+  transition: font-size 0.3s ease;
+}
+
+header {
+  background: #222;
+  padding: 1rem;
+  text-align: center;
+  font-size: 1.5rem;
+  color: #f0a;
+  border-bottom: 2px solid #f0a;
+}
+
+main {
+  padding: 1rem;
+  max-width: 600px;
+  margin: auto;
+}
+
+form {
+  background: #1a1a1a;
+  padding: 1rem;
+  border-radius: 8px;
+  margin-bottom: 2rem;
+}
+
+textarea,
+select,
+input[type="text"],
+input[type="password"],
+input[type="email"] {
+  width: 100%;
+  padding: 0.5rem;
+  border-radius: 4px;
+  border: 1px solid #333;
+  background: #222;
+  color: #eee;
+  font-size: 1rem;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+button {
+  background: #f0a;
+  color: #111;
+  border: none;
+  padding: 0.5rem 1rem;
+  font-weight: bold;
+  border-radius: 4px;
+  cursor: pointer;
+  margin-top: 0.5rem;
+}
+
+.message {
+  background: #1e1e1e;
+  padding: 0.75rem;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+  border-left: 4px solid #f0a;
+}
+
+.meta {
+  font-size: 0.8rem;
+  color: #aaa;
+  margin-top: 0.25rem;
+}
+
+/* Font Size Modes */
+body.small-font {
+  font-size: 14px;
+}
+
+body.large-font {
+  font-size: 18px;
+}
+
+/* Device-Specific Tweaks */
+@media (max-width: 768px) {
+  header {
+    font-size: 1.2rem;
+  }
+
+  main {
+    padding: 0.5rem;
+  }
+
+  button {
+    width: 100%;
+  }
+}

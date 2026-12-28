@@ -1,0 +1,50 @@
+{
+  "adventure_characters": {
+    "general": [
+      {
+        "id": "graffito_wanderer",
+        "name": "Graffito the Wanderer",
+        "role": "Nomadic tagger",
+        "lore": "Leaves cryptic marks across forgotten zones. Only visible at midnight.",
+        "trigger": "time:midnight"
+      },
+      {
+        "id": "echo_scribe",
+        "name": "Echo Scribe",
+        "role": "Lore archivist",
+        "lore": "Records messages that shimmer back during civic rituals.",
+        "trigger": "event:plaza_echo"
+      },
+      {
+        "id": "spraycap_sentinel",
+        "name": "Spraycap Sentinel",
+        "role": "Guardian of fallback zones",
+        "lore": "Appears when error logs overflow, guiding users to ambient clarity.",
+        "trigger": "error:fallback_zone"
+      }
+    ],
+    "baltimore": [
+      {
+        "id": "charm_city_cryptid",
+        "name": "Charm City Cryptid",
+        "role": "Urban myth",
+        "lore": "Seen near abandoned bus stops. Posts graffiti in riddles.",
+        "trigger": "location:bus_stop"
+      },
+      {
+        "id": "inner_harbor_echo",
+        "name": "Inner Harbor Echo",
+        "role": "Waterbound whisperer",
+        "lore": "Messages ripple from the harbor grid at dawn.",
+        "trigger": "location:inner_harbor,time:dawn"
+      },
+      {
+        "id": "lexington_lurker",
+        "name": "Lexington Lurker",
+        "role": "Market phantom",
+        "lore": "Tags appear in the market zone when foot traffic drops.",
+        "trigger": "location:lexington_market,traffic:low"
+      }
+    ]
+  }
+}
