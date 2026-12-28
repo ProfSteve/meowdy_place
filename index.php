@@ -11,6 +11,12 @@ $username    = $_SESSION['username'] ?? 'anon';
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Location-based ephemeral civic grid chat">
   <meta name="author" content="Steve">
+  <meta name="theme-color" content="#ff00aa">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="styles.css" />
   <script>
     if (!navigator.geolocation) {
@@ -31,8 +37,13 @@ $username    = $_SESSION['username'] ?? 'anon';
       | <a href="api/channels.php" style="color: #f0a;">Channels</a>
       | <a href="login.php" style="color: #f0a;">Login or Create Account</a>
     <?php endif; ?>
+    <button type="button" id="installBtn" hidden style="margin-left: 0.5rem; padding: 0.25rem 0.6rem; font-size: 0.8rem;">Install App</button>
   </div>
 </header>
+
+<div id="offlineBanner" role="status" hidden style="background: #5c1a3a; color: #fff; text-align: center; padding: 0.5rem; font-size: 0.9rem;">
+  📡 You're offline. Messages will resume when your connection returns.
+</div>
 
 <main>
   <!-- geoStamp: lat/lon + Plus Code -->
@@ -280,6 +291,47 @@ $username    = $_SESSION['username'] ?? 'anon';
       alert('Network error: ' + err.message);
     }
   }
+
+  // PWA: Service Worker registration
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(err => {
+        console.warn('Service worker registration failed:', err);
+      });
+    });
+  }
+
+  // PWA: Install prompt button
+  let deferredInstallPrompt = null;
+  const installBtn = document.getElementById('installBtn');
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    installBtn.hidden = false;
+  });
+  installBtn.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    installBtn.hidden = true;
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    installBtn.hidden = true;
+  });
+
+  // PWA: Offline banner
+  const offlineBanner = document.getElementById('offlineBanner');
+  function syncOnlineStatus() {
+    offlineBanner.hidden = navigator.onLine;
+  }
+  window.addEventListener('online', () => {
+    syncOnlineStatus();
+    loadMessages();
+  });
+  window.addEventListener('offline', syncOnlineStatus);
+  syncOnlineStatus();
 
   (async function init() {
     await loadChannels();

@@ -9,6 +9,9 @@ $username = $_SESSION['username'] ?? 'anon';
   <meta charset="UTF-8">
   <title>Channels – Meowdy Place</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ff00aa">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../icons/icon-192.png">
   <link rel="stylesheet" href="../styles.css">
   <style>
     .channel { background: #1e1e1e; padding: 1rem; margin-bottom: 1rem; border-left: 4px solid #f0a; border-radius: 6px; }

@@ -25,3 +25,7 @@ A location-based ephemeral civic grid chat application. Users post short-lived m
    ```cron
    */5 * * * * /usr/bin/php /path/to/meowdy_place/cleanup_expired.php
    ```
+
+## PWA Support
+
+Meowdy Place includes a Web App Manifest (`manifest.webmanifest`), app icons (`icons/`), offline fallback (`offline.html`), and a Service Worker (`sw.js`) for app-shell caching and home-screen installation over HTTPS (or `localhost`).
