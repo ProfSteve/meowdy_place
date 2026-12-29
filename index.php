@@ -48,7 +48,7 @@ $username    = $_SESSION['username'] ?? 'anon';
   📡 You're offline. Messages will resume when your connection returns.
 </div>
 
-<main>
+<main class="workspace-grid">
   <!-- geoStamp: lat/lon + Plus Code -->
   <div id="geoStamp"
        style="position: fixed; bottom: 0.5rem; right: 0.5rem;
@@ -56,65 +56,69 @@ $username    = $_SESSION['username'] ?? 'anon';
               padding: 0.2rem 0.45rem; border-radius: 4px; z-index: 10;">
   </div>
 
-  <h2 id="zone-banner">🔄 Locating your civic grid...</h2>
+  <div class="chat-column">
+    <h2 id="zone-banner">🔄 Locating your civic grid...</h2>
 
-  <!-- On-Demand Real-Time Controls -->
-  <section class="controls-bar" aria-label="Live update controls">
-    <button type="button" id="refreshNowBtn">🔄 Refresh Now</button>
-    <button type="button" id="refreshPoisBtn">📍 Refresh POIs</button>
-    <label class="live-toggle">
-      <input type="checkbox" id="liveAutoToggle">
-      ⚡ Live Auto-Refresh (15s)
-    </label>
-    <div id="lastUpdated" class="last-updated">Not yet updated</div>
-  </section>
+    <!-- On-Demand Real-Time Controls -->
+    <section class="controls-bar" aria-label="Live update controls">
+      <button type="button" id="refreshNowBtn">🔄 Refresh Now</button>
+      <button type="button" id="refreshPoisBtn">📍 Refresh POIs</button>
+      <label class="live-toggle">
+        <input type="checkbox" id="liveAutoToggle">
+        ⚡ Live Auto-Refresh (15s)
+      </label>
+      <div id="lastUpdated" class="last-updated">Not yet updated</div>
+    </section>
 
-  <!-- Live Map & Nearby POIs -->
-  <section class="map-card" aria-label="Live Grid Map">
-    <div class="map-header">
-      <h3>🗺️ Live Grid Map &amp; POIs</h3>
+    <form id="graffitiForm">
+      <label for="content">Leave your mark:</label><br>
+      <textarea id="content" name="content" placeholder="What's on your mind?" required></textarea><br>
+
+      <label for="channelSelect">Channel:</label>
+      <select id="channelSelect" name="channel_id">
+        <option value="">Loading channels...</option>
+      </select>
+
+      <?php if ($is_logged_in): ?>
+        <label for="newChannel">Create a new channel:</label><br>
+        <input type="text" id="newChannel" placeholder="e.g. SkateParkCrew"><br>
+        <button type="button" id="createChannelBtn">Create Channel</button>
+      <?php endif; ?>
+
+      <button type="submit">Post</button>
+
+      <div style="text-align:center; margin-top:1rem;">
+        <label>Font size:</label>
+        <button type="button" id="fontSmallBtn">Small</button>
+        <button type="button" id="fontLargeBtn">Large</button>
+      </div>
+
+      <div id="locationStatus" style="margin-top:0.5rem; color:#aaa;"></div>
+    </form>
+
+    <div id="messages">
+      <h3>📜 Messages</h3>
+      <div id="messageList">Loading...</div>
+    </div>
+  </div>
+
+  <!-- Right Sidebar on Laptop: Simplistic Map + POI List -->
+  <aside class="poi-sidebar" aria-label="Nearby Map and Points of Interest">
+    <section class="map-card">
+      <div class="map-header">
+        <h3>🗺️ Nearby Map &amp; POIs</h3>
+      </div>
+      <div id="mapsError" class="alert-banner" role="alert" hidden></div>
+      <div id="map" aria-label="Simplistic neighborhood map"></div>
       <div class="poi-filters" role="group" aria-label="POI category filters">
         <button type="button" class="poi-filter-btn active" data-category="all">All</button>
         <button type="button" class="poi-filter-btn" data-category="food">Cafes &amp; Food</button>
         <button type="button" class="poi-filter-btn" data-category="parks">Parks</button>
         <button type="button" class="poi-filter-btn" data-category="transit">Transit</button>
       </div>
-    </div>
-    <div id="mapsError" class="alert-banner" role="alert" hidden></div>
-    <div id="map" aria-label="Interactive neighborhood map"></div>
-    <div id="poiList" class="poi-list">Tap "Refresh POIs" to discover nearby places.</div>
-  </section>
-
-  <form id="graffitiForm">
-    <label for="content">Leave your mark:</label><br>
-    <textarea id="content" name="content" placeholder="What's on your mind?" required></textarea><br>
-
-    <label for="channelSelect">Channel:</label>
-    <select id="channelSelect" name="channel_id">
-      <option value="">Loading channels...</option>
-    </select>
-
-    <?php if ($is_logged_in): ?>
-      <label for="newChannel">Create a new channel:</label><br>
-      <input type="text" id="newChannel" placeholder="e.g. SkateParkCrew"><br>
-      <button type="button" id="createChannelBtn">Create Channel</button>
-    <?php endif; ?>
-
-    <button type="submit">Post</button>
-
-    <div style="text-align:center; margin-top:1rem;">
-      <label>Font size:</label>
-      <button type="button" id="fontSmallBtn">Small</button>
-      <button type="button" id="fontLargeBtn">Large</button>
-    </div>
-
-    <div id="locationStatus" style="margin-top:0.5rem; color:#aaa;"></div>
-  </form>
-
-  <div id="messages">
-    <h3>📜 Messages</h3>
-    <div id="messageList">Loading...</div>
-  </div>
+      <div id="poiList" class="poi-list">Tap "Refresh POIs" to discover nearby places.</div>
+    </section>
+  </aside>
 </main>
 
 <script type="module">

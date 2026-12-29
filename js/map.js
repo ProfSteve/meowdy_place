@@ -125,12 +125,13 @@ export async function initLiveMap(center) {
     const { Map, InfoWindow, Rectangle } = mapsLib;
     map = new Map(container, {
       center,
-      zoom: 16,
+      zoom: 15,
       mapId,
       internalUsageAttributionIds: ['gmp_git_agentskills_v1'],
       gestureHandling: 'greedy',
-      mapTypeControl: false,
-      streetViewControl: false,
+      disableDefaultUI: true,
+      zoomControl: true,
+      clickableIcons: false,
     });
 
     infoWindow = new InfoWindow();
@@ -325,8 +326,19 @@ function renderPoiList(pois) {
   pois.forEach((poi, idx) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'poi-chip';
-    btn.textContent = `${poi.name} · ${poi.type}`;
+    btn.className = 'poi-item';
+
+    const title = document.createElement('span');
+    title.className = 'poi-item-name';
+    title.textContent = poi.name;
+
+    const meta = document.createElement('span');
+    meta.className = 'poi-item-meta';
+    meta.textContent = poi.address ? `${poi.type} · ${poi.address}` : poi.type;
+
+    btn.appendChild(title);
+    btn.appendChild(meta);
+
     btn.addEventListener('click', () => {
       if (map && poiMarkers[idx]) {
         map.panTo({ lat: poi.lat, lng: poi.lng });
